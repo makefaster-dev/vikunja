@@ -234,6 +234,13 @@ function getBuildConfig(env: Record<string, string>) {
 					find: '@',
 					replacement: pathSrc,
 				},
+				// CJS-only dependencies (vuedraggable) `require('vue')`, which would
+				// otherwise resolve to the full CJS build and pull a second copy of
+				// Vue plus the runtime template compiler into the entry bundle.
+				{
+					find: /^vue$/,
+					replacement: 'vue/dist/vue.runtime.esm-bundler.js',
+				},
 			],
 			extensions: ['.mjs', '.js', '.ts', '.jsx', '.tsx', '.json', '.vue'],
 		},
