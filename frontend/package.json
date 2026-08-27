@@ -32,7 +32,7 @@
     "preview": "vite preview --port 4173",
     "preview:dev": "vite preview --outDir dist-dev --mode development --port 4173",
     "preview:vikunja": "../vikunja",
-    "build": "vite build && workbox copyLibraries dist/",
+		"build": "vite build && workbox copyLibraries dist/ && node scripts/compress-dist.mjs dist",
     "build:dev": "vite build --mode development --outDir dist-dev/",
     "lint": "eslint 'src/**/*.{js,ts,vue}'",
     "lint:fix": "pnpm run lint --fix",
