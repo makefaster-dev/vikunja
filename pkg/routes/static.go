@@ -125,6 +125,47 @@ func serveIndexFile(c *echo.Context, assetFs http.FileSystem) (err error) {
 	return serveFile(c, reader, info, "")
 }
 
+// resolveStaticPath maps a request path to the embedded asset path.
+func resolveStaticPath(c *echo.Context) string {
+	p := c.Request().URL.Path
+	if strings.HasSuffix(c.Path(), "*") { // When serving from a group, e.g. `/static*`.
+		p = c.Param("*")
+	}
+	// Both arrive decoded (path params through RouterConfig.UnescapePathParamValues) -
+	// decoding again 500s on a literal `%` and promotes an encoded `%2f` to a separator.
+	return path.Join(rootPath, path.Clean("/"+p)) // "/"+ for security
+}
+
+// precompressedSibling returns the build-time compressed sibling of name to
+// serve for this request, or an empty string when none applies.
+func precompressedSibling(assetFs http.FileSystem, name, acceptEncoding string) (sibling, encoding string) {
+	for _, enc := range [...]struct{ ext, encoding string }{{".br", "br"}, {".gz", "gzip"}} {
+		if !strings.Contains(acceptEncoding, enc.encoding) {
+			continue
+		}
+		f, err := assetFs.Open(name + enc.ext)
+		if err != nil {
+			continue
+		}
+		f.Close()
+		return name + enc.ext, enc.encoding
+	}
+	return "", ""
+}
+
+// servesPrecompressed reports whether the static layer will answer this
+// request with a precompressed sibling, so the runtime gzip middleware must
+// not wrap the response again.
+func servesPrecompressed(assetFs http.FileSystem, c *echo.Context) bool {
+	p := c.Request().URL.Path
+	if strings.HasPrefix(p, "/api/") {
+		return false
+	}
+	name := resolveStaticPath(c)
+	sibling, _ := precompressedSibling(assetFs, name, c.Request().Header.Get(echo.HeaderAcceptEncoding))
+	return sibling != ""
+}
+
 // Copied from echo's middleware.StaticWithConfig simplified and adjusted for caching
 func static() echo.MiddlewareFunc {
 	assetFs := http.FS(frontend.Files)
@@ -135,12 +176,7 @@ func static() echo.MiddlewareFunc {
 			if strings.HasPrefix(p, "/api/") {
 				return next(c)
 			}
-			if strings.HasSuffix(c.Path(), "*") { // When serving from a group, e.g. `/static*`.
-				p = c.Param("*")
-			}
-			// Both arrive decoded (path params through RouterConfig.UnescapePathParamValues) -
-			// decoding again 500s on a literal `%` and promotes an encoded `%2f` to a separator.
-			name := path.Join(rootPath, path.Clean("/"+p)) // "/"+ for security
+			name := resolveStaticPath(c)
 
 			file, err := assetFs.Open(name)
 			if err != nil {
@@ -172,6 +208,26 @@ func static() echo.MiddlewareFunc {
 
 			if info.IsDir() {
 				return serveIndexFile(c, assetFs)
+			}
+
+			if sibling, encoding := precompressedSibling(assetFs, name, c.Request().Header.Get(echo.HeaderAcceptEncoding)); sibling != "" {
+				compressed, err := assetFs.Open(sibling)
+				if err == nil {
+					defer compressed.Close()
+					compressedInfo, err := compressed.Stat()
+					if err != nil {
+						return err
+					}
+					etag, err := generateEtag(compressed, sibling)
+					if err != nil {
+						return err
+					}
+					// Rewind after the etag read so ServeContent gets the whole body.
+					if _, err := compressed.(io.ReadSeeker).Seek(0, io.SeekStart); err != nil {
+						return err
+					}
+					return serveCompressedFile(c, file, compressed, info, compressedInfo, encoding, etag)
+				}
 			}
 
 			etag, err := generateEtag(file, name)
@@ -256,6 +312,32 @@ func getCacheControlHeader(info os.FileInfo, file io.ReadSeeker) (header string,
 	return cacheControlNone, nil
 }
 
+// serveCompressedFile serves a build-time compressed sibling with the content
+// type and cache policy of the original asset.
+func serveCompressedFile(c *echo.Context, original io.ReadSeeker, compressed io.ReadSeeker, info, compressedInfo os.FileInfo, encoding, etag string) error {
+	c.Response().Header().Set("Server", "Vikunja")
+	c.Response().Header().Set("Vary", "Accept-Encoding")
+	if etag != "" {
+		c.Response().Header().Set("Etag", etag)
+	}
+
+	cacheControl, err := getCacheControlHeader(info, original)
+	if err != nil {
+		return err
+	}
+	c.Response().Header().Set("Cache-Control", cacheControl)
+
+	contentType, err := getMimeType(info.Name(), original)
+	if err != nil {
+		return err
+	}
+	c.Response().Header().Set(echo.HeaderContentType, contentType)
+	c.Response().Header().Set(echo.HeaderContentEncoding, encoding)
+
+	http.ServeContent(c.Response(), c.Request(), info.Name(), compressedInfo.ModTime(), compressed)
+	return nil
+}
+
 func serveFile(c *echo.Context, file io.ReadSeeker, info os.FileInfo, etag string) error {
 
 	c.Response().Header().Set("Server", "Vikunja")
@@ -275,11 +357,12 @@ func serveFile(c *echo.Context, file io.ReadSeeker, info os.FileInfo, etag strin
 }
 
 func setupStaticFrontendFilesHandler(e *echo.Echo) {
+	assetFs := http.FS(frontend.Files)
 	e.Use(middleware.GzipWithConfig(middleware.GzipConfig{
 		Level:     6,
 		MinLength: 256,
 		Skipper: func(c *echo.Context) bool {
-			return strings.HasPrefix(c.Path(), "/api/")
+			return strings.HasPrefix(c.Path(), "/api/") || servesPrecompressed(assetFs, c)
 		},
 	}))
 
