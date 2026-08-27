@@ -298,6 +298,12 @@ func getCacheControlHeader(info os.FileInfo, file io.ReadSeeker) (header string,
 		return "", err
 	}
 
+	// mime.TypeByExtension returns text types with a "; charset=utf-8" suffix,
+	// which the exact-match list below would never hit.
+	if mediaType, _, ok := strings.Cut(contentType, ";"); ok {
+		contentType = strings.TrimSpace(mediaType)
+	}
+
 	// Cache everything looking like an asset
 	if strings.HasPrefix(contentType, "image/") ||
 		strings.HasPrefix(contentType, "font/") ||
