@@ -41,20 +41,22 @@
 </template>
 
 <script lang="ts" setup>
-import {computed, watch} from 'vue'
+import {computed, defineAsyncComponent, watch} from 'vue'
 import {useRoute} from 'vue-router'
 import {useI18n} from 'vue-i18n'
 import isTouchDevice from 'is-touch-device'
 
 import Notification from '@/components/misc/Notification.vue'
 import UpdateNotification from '@/components/home/UpdateNotification.vue'
-import KeyboardShortcuts from '@/components/misc/keyboard-shortcuts/index.vue'
-
-import AppHeader from '@/components/home/AppHeader.vue'
-import ContentAuth from '@/components/home/ContentAuth.vue'
-import ContentLinkShare from '@/components/home/ContentLinkShare.vue'
 import NoAuthWrapper from '@/components/misc/NoAuthWrapper.vue'
 import Ready from '@/components/misc/Ready.vue'
+
+// The authenticated shell is loaded on demand so signed-out visitors do not
+// download it before first paint.
+const AppHeader = defineAsyncComponent(() => import('@/components/home/AppHeader.vue'))
+const ContentAuth = defineAsyncComponent(() => import('@/components/home/ContentAuth.vue'))
+const ContentLinkShare = defineAsyncComponent(() => import('@/components/home/ContentLinkShare.vue'))
+const KeyboardShortcuts = defineAsyncComponent(() => import('@/components/misc/keyboard-shortcuts/index.vue'))
 
 import {DEFAULT_LANGUAGE, setLanguage} from '@/i18n'
 
@@ -64,9 +66,10 @@ import {useBaseStore} from '@/stores/base'
 import {useColorScheme} from '@/composables/useColorScheme'
 import {useTimeTrackingFavicon} from '@/composables/useTimeTrackingFavicon'
 import {useBodyClass} from '@/composables/useBodyClass'
-import QuickAddOverlay from '@/components/quick-actions/QuickAddOverlay.vue'
 import AddToHomeScreen from '@/components/home/AddToHomeScreen.vue'
 import DemoMode from '@/components/home/DemoMode.vue'
+
+const QuickAddOverlay = defineAsyncComponent(() => import('@/components/quick-actions/QuickAddOverlay.vue'))
 import {AUTH_ROUTE_NAMES} from '@/constants/authRouteNames'
 import {useQuickAddMode} from '@/composables/useQuickAddMode'
 
