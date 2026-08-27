@@ -17,10 +17,6 @@ import {useBaseStore} from '@/stores/base'
 import {useConfigStore} from '@/stores/config'
 
 import Login from '@/views/user/Login.vue'
-import Register from '@/views/user/Register.vue'
-import LinkSharingAuth from '@/views/sharing/LinkSharingAuth.vue'
-import OpenIdAuth from '@/views/user/OpenIdAuth.vue'
-import UpcomingTasks from '@/views/tasks/ShowTasks.vue'
 
 import NotFoundComponent from '@/views/404.vue'
 
@@ -87,9 +83,7 @@ const router = createRouter({
 		{
 			path: '/register',
 			name: 'user.register',
-			// FIXME: use dynamic imports
-			// component: () => import('@/views/user/Register.vue'),
-			component: Register,
+			component: () => import('@/views/user/Register.vue'),
 			meta: {
 				title: 'user.auth.createAccount',
 			},
@@ -207,8 +201,7 @@ const router = createRouter({
 			path: '/share/:share/auth',
 			name: 'link-share.auth',
 			// FIXME: use dynamic imports
-			// component: () => import('@/views/sharing/LinkSharingAuth.vue'),
-			component: LinkSharingAuth,
+			component: () => import('@/views/sharing/LinkSharingAuth.vue'),
 		},
 		{
 			path: '/tasks/:id',
@@ -219,7 +212,7 @@ const router = createRouter({
 		{
 			path: '/tasks/by/upcoming',
 			name: 'tasks.range',
-			component: UpcomingTasks,
+			component: () => import('@/views/tasks/ShowTasks.vue'),
 			props: route => ({
 				dateFrom: parseDateOrString(route.query.from as string, new Date()),
 				dateTo: parseDateOrString(route.query.to as string, getNextWeekDate()),
@@ -425,7 +418,7 @@ const router = createRouter({
 		{
 			path: '/auth/openid/:provider',
 			name: 'openid.auth',
-			component: OpenIdAuth,
+			component: () => import('@/views/user/OpenIdAuth.vue'),
 		},
 		{
 			path: '/oauth/authorize',
