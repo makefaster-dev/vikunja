@@ -39,13 +39,13 @@ import (
 )
 
 const (
-	indexFile               = `index.html`
-	rootPath                = `dist/`
-	cacheControlMax         = `max-age=315360000, public, max-age=31536000, s-maxage=31536000, immutable`
-	cacheControlNone        = `public, max-age=0, s-maxage=0, must-revalidate`
+	indexFile        = `index.html`
+	rootPath         = `dist/`
+	cacheControlMax  = `max-age=315360000, public, max-age=31536000, s-maxage=31536000, immutable`
+	cacheControlNone = `public, max-age=0, s-maxage=0, must-revalidate`
 	// Short freshness window for the HTML document: repeat visits within it skip
 	// the revalidation round trip while new deploys still roll out quickly.
-	cacheControlShort = `public, max-age=120`
+	cacheControlShort       = `public, max-age=120`
 	configScriptTagTemplate = `
 <script>
 	window.SENTRY_ENABLED = {{ .SENTRY_ENABLED }}
