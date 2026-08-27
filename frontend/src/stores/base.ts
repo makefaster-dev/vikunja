@@ -8,6 +8,7 @@ import ProjectModel from '@/models/project'
 import ProjectService from '@/services/project'
 import {checkAndSetApiUrl, ERROR_NO_API_URL, InvalidApiUrlProvidedError, NoApiUrlProvidedError} from '@/helpers/checkAndSetApiUrl'
 import {isDesktopApp} from '@/helpers/desktopAuth'
+import {AUTH_ROUTE_NAMES} from '@/constants/authRouteNames'
 
 import {useMenuActive} from '@/composables/useMenuActive'
 
@@ -191,6 +192,19 @@ export const useBaseStore = defineStore('base', () => {
 		await router.isReady()
 		ready.value = true
 	})
+
+	// Public auth routes render fully from config defaults, so they do not need
+	// to wait for the config round trip before first paint. Config hydration
+	// keeps running and updates them reactively. Desktop builds still need the
+	// stored API URL check first.
+	if (!isDesktopApp()) {
+		router.isReady().then(() => {
+			const routeName = router.currentRoute.value.name
+			if (typeof routeName === 'string' && AUTH_ROUTE_NAMES.has(routeName) && error.value === '') {
+				ready.value = true
+			}
+		})
+	}
 
 	return {
 		error: readonly(error),
