@@ -43,6 +43,9 @@ const (
 	rootPath                = `dist/`
 	cacheControlMax         = `max-age=315360000, public, max-age=31536000, s-maxage=31536000, immutable`
 	cacheControlNone        = `public, max-age=0, s-maxage=0, must-revalidate`
+	// Short freshness window for the HTML document: repeat visits within it skip
+	// the revalidation round trip while new deploys still roll out quickly.
+	cacheControlShort = `public, max-age=120`
 	configScriptTagTemplate = `
 <script>
 	window.SENTRY_ENABLED = {{ .SENTRY_ENABLED }}
@@ -280,6 +283,10 @@ func getCacheControlHeader(info os.FileInfo, file io.ReadSeeker) (header string,
 		info.Name() == "sw.js" ||
 		info.Name() == "manifest.webmanifest" {
 		return cacheControlNone, nil
+	}
+
+	if info.Name() == indexFile {
+		return cacheControlShort, nil
 	}
 
 	if strings.HasPrefix(info.Name(), "workbox-") {
